@@ -3,6 +3,9 @@ trigger:
 
 pool: Infra-Agents
 
+variables:
+  workDir: '$(System.DefaultWorkingDirectory)/environments/dev'
+
 stages:
   - stage: TerraformInstall
     displayName: Terraform Install
@@ -18,7 +21,7 @@ stages:
           inputs:
             provider: 'azurerm'
             command: 'init'
-            workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+            workingDirectory: $(workDir)
             backendServiceArm: 'scn-infra'
             backendAzureRmStorageAccountName: 'devstgtfstatebackend'
             backendAzureRmContainerName: 'tfstate'
@@ -27,7 +30,7 @@ stages:
           inputs:
             provider: 'azurerm'
             command: 'validate'
-            workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+            workingDirectory: $(workDir)
         - task: TerraformTask@5
           inputs:
             provider: 'azurerm'
@@ -36,16 +39,29 @@ stages:
             customCommand: 'fmt'
             environmentServiceNameAzureRM: 'scn-infra'
 
-  # - stage:
-  #   jobs:
-  #     - job: Plan
-  #       displayName: Terraform Plan
-  #       steps:
-  #       - task: TerraformTask@5
-  #         inputs:
-  #           provider: 'azurerm'
-  #           command: 'plan'
-  #           workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
-  #           environmentServiceNameAzureRM: 'scn-infra'
+  - stage:
+    jobs:
+      - job: Plan
+        displayName: Terraform Plan
+        steps:
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'plan'
+            workingDirectory: $(workDir)
+            environmentServiceNameAzureRM: 'scn-infra'
 
-          
+  - stage:
+    jobs:
+      - job: Apply
+        displayName: Terraform Apply
+        condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main')) 
+        steps:
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'apply'
+            workingDirectory: $(workDir)
+            commandOptions: '--auto-approve'
+            environmentServiceNameAzureRM: 'scn-infra'
+           
