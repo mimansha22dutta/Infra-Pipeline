@@ -50,6 +50,18 @@ stages:
             command: 'plan'
             workingDirectory: $(workDir)
             environmentServiceNameAzureRM: 'scn-infra'
+  
+  - stage:
+    jobs:
+      - job: ManualValidation
+        pool: server
+        displayName: Manual Validation
+        steps:
+        - task: ManualValidation@1
+          inputs:
+            notifyUsers: 'mimanshaedu@gmail.com'
+            approvers: 'mimanshaedu@gmail.com'
+            instructions: 'Please check the Plan'
 
   - stage:
     jobs:
