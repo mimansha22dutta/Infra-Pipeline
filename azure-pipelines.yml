@@ -39,7 +39,14 @@ stages:
             customCommand: 'fmt'
             environmentServiceNameAzureRM: 'scn-infra'
 
-  - stage:
+  # - stage: Scanning (TfSec)
+  #     jobs:
+  #       - job: Plan
+  #         displayName: Terraform Plan
+  #         steps:
+
+
+  - stage: TerraformPlan
     jobs:
       - job: Plan
         displayName: Terraform Plan
@@ -51,7 +58,7 @@ stages:
             workingDirectory: $(workDir)
             environmentServiceNameAzureRM: 'scn-infra'
   
-  - stage:
+  - stage: ManualValidation
     jobs:
       - job: ManualValidation
         pool: server
@@ -63,12 +70,21 @@ stages:
             approvers: 'mimanshaedu@gmail.com'
             instructions: 'Please check the Plan'
 
-  - stage:
+  - stage: TerraformApply
     jobs:
       - job: Apply
         displayName: Terraform Apply
         condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main')) 
         steps:
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'init'
+            workingDirectory: $(workDir)
+            backendServiceArm: 'scn-infra'
+            backendAzureRmStorageAccountName: 'devstgtfstatebackend'
+            backendAzureRmContainerName: 'tfstate'
+            backendAzureRmKey: 'dev.terraform.tfstate'
         - task: TerraformTask@5
           inputs:
             provider: 'azurerm'
