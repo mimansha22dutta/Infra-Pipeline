@@ -6,9 +6,17 @@ pool: Infra-Agents
 variables:
   workDir: '$(System.DefaultWorkingDirectory)/environments/dev'
 
+parameters:
+- name: ScanningRequired
+  displayName: Scanning Required?
+  type: string
+  values: 
+  - true
+  - false 
+
 stages:
-  - stage: TerraformInstall
-    displayName: Terraform Install
+  - stage: TerraformInitFmtValidate
+    displayName: Build
     jobs:
       - job: TerraformInstall
         displayName: Terraform Installation
@@ -17,6 +25,10 @@ stages:
           displayName: Installing Terraform...
           inputs:
             terraformVersion: 'latest'
+
+      - job: TerraformInstall
+        displayName: Terraform Init, Fmt,Validate
+        steps:
         - task: TerraformTask@5
           inputs:
             provider: 'azurerm'
@@ -39,18 +51,33 @@ stages:
             customCommand: 'fmt'
             environmentServiceNameAzureRM: 'scn-infra'
 
-  # - stage: Scanning (TfSec)
-  #     jobs:
-  #       - job: Plan
-  #         displayName: Terraform Plan
-  #         steps:
-
+  - stage: Scanning (TfSec)
+    condition: eq(${{parameters.ScanningRequired}}, 'true')
+    displayName: Scanning
+    jobs:
+      - job: TfSec
+        displayName: Terraform Plan
+        steps:
+          - task: tfsec@1
+            inputs:
+              version: 'v1.26.0'
+              dir: 'workDir'
 
   - stage: TerraformPlan
+    displayName: Terraform Plan
     jobs:
       - job: Plan
         displayName: Terraform Plan
         steps:
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'init'
+            workingDirectory: $(workDir)
+            backendServiceArm: 'scn-infra'
+            backendAzureRmStorageAccountName: 'devstgtfstatebackend'
+            backendAzureRmContainerName: 'tfstate'
+            backendAzureRmKey: 'dev.terraform.tfstate'
         - task: TerraformTask@5
           inputs:
             provider: 'azurerm'
@@ -59,6 +86,8 @@ stages:
             environmentServiceNameAzureRM: 'scn-infra'
   
   - stage: ManualValidation
+    displayName: Manual Validation
+    dependsOn: TerraformPlan
     jobs:
       - job: ManualValidation
         pool: server
@@ -71,6 +100,8 @@ stages:
             instructions: 'Please check the Plan'
 
   - stage: TerraformApply
+    displayName: Deploy
+    dependsOn: ManualValidation
     jobs:
       - job: Apply
         displayName: Terraform Apply
