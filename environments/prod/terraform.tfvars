@@ -89,7 +89,7 @@ sql_server_config = {
 
 sql_db_config = {
   "prod_sql_db1" = {
-    name          = "prod-sql-db-1"
+    db_name          = "prod-sql-db-1"
     sql_server_name = "prod-sql-server-1"
     rg_name       = "prod-rg-1"
     sku_name      = "S0"
