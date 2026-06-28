@@ -6,8 +6,8 @@ terraform {
     }
   }
   backend "azurerm" {
-    resource_group_name  = "tfstate-rg"
-    storage_account_name = "tfstatedevbackend"
+    resource_group_name  = "pipeline-rg"
+    storage_account_name = "devstgtfstatebackend"
     container_name       = "tfstate"
     key                  = "dev.terraform.tfstate"
   }
