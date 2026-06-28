@@ -6,15 +6,15 @@ terraform {
     }
   }
   backend "azurerm" {
-    resource_group_name  = "tfstate-rg"
-    storage_account_name = "tfstate20231234"
+    resource_group_name  = "pipeline-rg"
+    storage_account_name = "prodstgtfstatebackend"
     container_name       = "tfstate"
-    key                  = "dev.terraform.tfstate"
+    key                  = "prod.terraform.tfstate"
   }
 }
 
 provider "azurerm" {
   # Configuration options
   features {}
-  subscription_id = "fa3325aa-2291-472e-9d80-68f554038ffc"
+  subscription_id = "52f0f4a2-193e-422a-86db-092d03768c16"
 }

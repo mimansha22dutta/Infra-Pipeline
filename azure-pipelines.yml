@@ -1,29 +1,81 @@
 trigger:
-- feature/*
-- main
+- none
 
-pool: Iac-agent-pool
+pool: Infra-Agents
 
 variables:
   workDir: '$(System.DefaultWorkingDirectory)/environments/dev'
 
+parameters:
+- name: ScanningRequired
+  displayName: Scanning Required?
+  type: string
+  values: 
+  - true
+  - false 
+
 stages:
-  - stage: Build
+  - stage: TerraformInitFmtValidate
     displayName: Build
     jobs:
-      - job: TerraformInitPlan
-        displayName: Terraform Init and Plan Job
-        steps: 
+      - job: TerraformInstall
+        displayName: Terraform Installation
+        steps:
         - task: TerraformInstaller@1
+          displayName: Installing Terraform...
           inputs:
             terraformVersion: 'latest'
+
+      - job: TerraformInstall
+        displayName: Terraform Init, Fmt,Validate
+        steps:
         - task: TerraformTask@5
           inputs:
             provider: 'azurerm'
             command: 'init'
             workingDirectory: $(workDir)
-            backendServiceArm: 'az-sub-infra'
-            backendAzureRmStorageAccountName: 'tfstatedevbackend'
+            backendServiceArm: 'scn-infra'
+            backendAzureRmStorageAccountName: 'devstgtfstatebackend'
+            backendAzureRmContainerName: 'tfstate'
+            backendAzureRmKey: 'dev.terraform.tfstate'
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'validate'
+            workingDirectory: $(workDir)
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'custom'
+            outputTo: 'console'
+            customCommand: 'fmt'
+            environmentServiceNameAzureRM: 'scn-infra'
+
+  - stage: Scanning (TfSec)
+    condition: eq(${{parameters.ScanningRequired}}, 'true')
+    displayName: Scanning
+    jobs:
+      - job: TfSec
+        displayName: Terraform Plan
+        steps:
+          - task: tfsec@1
+            inputs:
+              version: 'v1.26.0'
+              dir: 'workDir'
+
+  - stage: TerraformPlan
+    displayName: Terraform Plan
+    jobs:
+      - job: Plan
+        displayName: Terraform Plan
+        steps:
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'init'
+            workingDirectory: $(workDir)
+            backendServiceArm: 'scn-infra'
+            backendAzureRmStorageAccountName: 'devstgtfstatebackend'
             backendAzureRmContainerName: 'tfstate'
             backendAzureRmKey: 'dev.terraform.tfstate'
         - task: TerraformTask@5
@@ -31,53 +83,37 @@ stages:
             provider: 'azurerm'
             command: 'plan'
             workingDirectory: $(workDir)
-            environmentServiceNameAzureRM: 'az-sub-infra'
+            environmentServiceNameAzureRM: 'scn-infra'
   
-  - stage: Scanning
-    dependsOn: Build
-    displayName: Scanning
-    jobs:
-      - job: TFSecScanningJob
-        displayName: TFSEC Scanning Job
-        steps:
-        - task: tfsec@1
-          inputs:
-            version: 'v1.26.0'
-            dir: $(workDir)
-
-      - job: TfLintScanningJob
-        displayName: TFLINT Scanning
-        steps:
-        - task: CmdLine@2
-          inputs:
-            script: 'echo Hello world'
-
-  - stage: Deploy
-    dependsOn: Scanning
-    displayName: Deploy
+  - stage: ManualValidation
+    displayName: Manual Validation
+    dependsOn: TerraformPlan
     jobs:
       - job: ManualValidation
-        displayName: Please do ManualValidation
         pool: server
+        displayName: Manual Validation
         steps:
-        
         - task: ManualValidation@1
           inputs:
-            notifyUsers: 'mimansha.dutta@asadhashmi11914gmail.onmicrosoft.com'
-            approvers: 'mimansha.dutta@asadhashmi11914gmail.onmicrosoft.com'
-            instructions: 'Check Plan. Approve to continue deployment'
+            notifyUsers: 'mimanshaedu@gmail.com'
+            approvers: 'mimanshaedu@gmail.com'
+            instructions: 'Please check the Plan'
 
-      - job: TerraformApply
+  - stage: TerraformApply
+    displayName: Deploy
+    dependsOn: ManualValidation
+    jobs:
+      - job: Apply
         displayName: Terraform Apply
-        dependsOn: ManualValidation
+        condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main')) 
         steps:
         - task: TerraformTask@5
           inputs:
             provider: 'azurerm'
             command: 'init'
             workingDirectory: $(workDir)
-            backendServiceArm: 'az-sub-infra'
-            backendAzureRmStorageAccountName: 'tfstatedevbackend'
+            backendServiceArm: 'scn-infra'
+            backendAzureRmStorageAccountName: 'devstgtfstatebackend'
             backendAzureRmContainerName: 'tfstate'
             backendAzureRmKey: 'dev.terraform.tfstate'
         - task: TerraformTask@5
@@ -85,5 +121,6 @@ stages:
             provider: 'azurerm'
             command: 'apply'
             workingDirectory: $(workDir)
-            environmentServiceNameAzureRM: 'az-sub-infra'
-
+            commandOptions: '--auto-approve'
+            environmentServiceNameAzureRM: 'scn-infra'
+           
