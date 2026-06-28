@@ -10,9 +10,10 @@ parameters:
 - name: ScanningRequired
   displayName: Scanning Required?
   type: string
+  default: 'false'
   values: 
-  - true
-  - false 
+  - 'true'
+  - 'false'
 
 stages:
   - stage: TerraformInitFmtValidate
@@ -48,7 +49,7 @@ stages:
             customCommand: 'fmt'
             environmentServiceNameAzureRM: 'scn-infra'
 
-  - stage: Scanning(TfSec)
+  - stage: Scanning_TfSec
     condition: eq(${{parameters.ScanningRequired}}, 'true')
     displayName: Scanning
     jobs:
