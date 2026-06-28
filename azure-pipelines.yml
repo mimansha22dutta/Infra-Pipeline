@@ -1,5 +1,5 @@
 trigger:
-- main
+- develop
 
 pool: Infra-Agents
 
@@ -8,18 +8,18 @@ variables:
 
 stages:
   - stage: TerraformInitFmtValidate
-    displayName: Build
+    displayName: Validate Infrastructure
     jobs:
       - job: TerraformInitFmtValidate
-        displayName: Terraform Init, Fmt,Validate
+        displayName: Terraform Validation
         steps:
         - task: TerraformInstaller@1
-          displayName: Installing Terraform...
+          displayName: Install Terraform CLI
           inputs:
             terraformVersion: 'latest'
 
         - task: TerraformTask@5
-          displayName: Terraform Init
+          displayName: Initialize Terraform
           inputs:
             provider: 'azurerm'
             command: 'init'
@@ -30,7 +30,7 @@ stages:
             backendAzureRmKey: 'dev.terraform.tfstate'
 
         - task: TerraformTask@5
-          displayName: Terraform Fmt
+          displayName: Check Terraform Formatting
           inputs:
             provider: 'azurerm'
             command: 'custom'
@@ -39,17 +39,17 @@ stages:
             environmentServiceNameAzureRM: 'scn-infra'
 
         - task: TerraformTask@5
-          displayName: Terraform Validate
+          displayName: Validate Terraform Configuration
           inputs:
             provider: 'azurerm'
             command: 'validate'
             workingDirectory: $(workDir)
 
   - stage: Scanning_TfSec
-    displayName: Scanning
+    displayName: Infrastructure Security Scan
     jobs:
       - job: TfSec
-        displayName: TfSec
+        displayName: Run tfsec Security Scan
         steps:
           - task: tfsec@1
             inputs:
@@ -57,13 +57,13 @@ stages:
               dir: $(workDir)
 
   - stage: TerraformPlan
-    displayName: Terraform Plan
+    displayName: Terraform Execution Plan
     jobs:
       - job: Plan
-        displayName: Terraform Plan
+        displayName: Generate Execution Plan
         steps:
         - task: TerraformTask@5
-          displayName: Terraform Init
+          displayName: Initialize Terraform
           inputs:
             provider: 'azurerm'
             command: 'init'
@@ -73,7 +73,7 @@ stages:
             backendAzureRmContainerName: 'tfstate'
             backendAzureRmKey: 'dev.terraform.tfstate'
         - task: TerraformTask@5
-          displayName: Terraform Plan
+          displayName: Generate Terraform Plan
           inputs:
             provider: 'azurerm'
             command: 'plan'
@@ -81,30 +81,30 @@ stages:
             environmentServiceNameAzureRM: 'scn-infra'
   
   - stage: ManualValidation
-    displayName: Manual Validation
+    displayName: Manual Approval
     dependsOn: TerraformPlan
     jobs:
       - job: ManualValidation
         pool: server
-        displayName: Manual Validation
+        displayName: Approval Gate
         steps:
         - task: ManualValidation@1
-          displayName: Manual Validation
+          displayName: Await Manual Approval
           inputs:
             notifyUsers: 'mimanshaedu@gmail.com'
             approvers: 'mimanshaedu@gmail.com'
             instructions: 'Please check the Plan'
 
   - stage: TerraformApply
-    displayName: Deploy
+    displayName: Deploy Infrastructure
     dependsOn: ManualValidation
     jobs:
       - job: Apply
-        displayName: Terraform Apply
+        displayName: Apply Terraform Changes
         condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main')) 
         steps:
         - task: TerraformTask@5
-          displayName: Terraform Init
+          displayName: Initialize Terraform
           inputs:
             provider: 'azurerm'
             command: 'init'
@@ -114,7 +114,7 @@ stages:
             backendAzureRmContainerName: 'tfstate'
             backendAzureRmKey: 'dev.terraform.tfstate'
         - task: TerraformTask@5
-          displayName: Terraform Apply
+          displayName: Apply Terraform Plan
           inputs:
             provider: 'azurerm'
             command: 'apply'
