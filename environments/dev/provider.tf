@@ -16,10 +16,10 @@ terraform {
 provider "azurerm" {
   # Configuration options
 
-  subscription_id = "86435d4d-556b-4d8e-bca6-1128180be503"
+  subscription_id = "52f0f4a2-193e-422a-86db-092d03768c16"
    features {
-    resource_group {
-      prevent_deletion_if_contains_resources = false
-    }
+    // resource_group {
+    //   prevent_deletion_if_contains_resources = false
+    // }
   }
 }
