@@ -3,17 +3,16 @@ trigger:
 
 pool: Infra-Agents
 
-variables:
-  workDir: '$(System.DefaultWorkingDirectory)/environments/dev'
-
 parameters:
-- name: ScanningRequired
-  displayName: Scanning Required?
+- name: environment
+  displayName: Environment(Dev/Prod)
   type: string
-  default: 'false'
   values: 
-  - 'true'
-  - 'false'
+  - dev
+  - prod
+
+variables:
+  workDir: '$(System.DefaultWorkingDirectory)/environments/${{parameters.environment}}'
 
 stages:
   - stage: TerraformInitFmtValidate
@@ -34,9 +33,9 @@ stages:
             command: 'init'
             workingDirectory: $(workDir)
             backendServiceArm: 'scn-infra'
-            backendAzureRmStorageAccountName: 'devstgtfstatebackend'
+            backendAzureRmStorageAccountName: '${{parameters.environment}}stgtfstatebackend'
             backendAzureRmContainerName: 'tfstate'
-            backendAzureRmKey: 'dev.terraform.tfstate'
+            backendAzureRmKey: '${{parameters.environment}}.terraform.tfstate'
 
         - task: TerraformTask@5
           displayName: Terraform Fmt
@@ -55,7 +54,6 @@ stages:
             workingDirectory: $(workDir)
 
   - stage: Scanning_TfSec
-    condition: eq(${{parameters.ScanningRequired}}, 'true')
     displayName: Scanning
     jobs:
       - job: TfSec
@@ -79,9 +77,9 @@ stages:
             command: 'init'
             workingDirectory: $(workDir)
             backendServiceArm: 'scn-infra'
-            backendAzureRmStorageAccountName: 'devstgtfstatebackend'
+            backendAzureRmStorageAccountName: '${{parameters.environment}}stgtfstatebackend'
             backendAzureRmContainerName: 'tfstate'
-            backendAzureRmKey: 'dev.terraform.tfstate'
+            backendAzureRmKey: '${{parameters.environment}}.terraform.tfstate'
         - task: TerraformTask@5
           displayName: Terraform Plan
           inputs:
@@ -120,9 +118,9 @@ stages:
             command: 'init'
             workingDirectory: $(workDir)
             backendServiceArm: 'scn-infra'
-            backendAzureRmStorageAccountName: 'devstgtfstatebackend'
+            backendAzureRmStorageAccountName: '${{parameters.environment}}stgtfstatebackend'
             backendAzureRmContainerName: 'tfstate'
-            backendAzureRmKey: 'dev.terraform.tfstate'
+            backendAzureRmKey: '${{parameters.environment}}.terraform.tfstate'
         - task: TerraformTask@5
           displayName: Terraform Apply
           inputs:
